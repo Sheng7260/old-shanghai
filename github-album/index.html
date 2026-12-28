@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>老上海回忆录 · 电子相册</title>
+<style>
+:root{
+  --paper:#f3e8d5;
+  --paper-2:#ecdcbf;
+  --ink:#57391f;
+  --ink-soft:#7c5c3d;
+  --line:#c9a97e;
+  --accent:#9a6b3f;
+  --accent-deep:#74491f;
+  --shadow:rgba(90,61,38,.22);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  font-family:"Noto Serif SC","Songti SC","SimSun",serif;
+  color:var(--ink);
+  background:
+    radial-gradient(ellipse at 20% 8%, rgba(255,255,255,.35), transparent 55%),
+    radial-gradient(ellipse at 85% 92%, rgba(160,110,60,.18), transparent 50%),
+    repeating-linear-gradient(0deg, rgba(120,85,50,.03) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(120,85,50,.03) 0 1px, transparent 1px 3px),
+    var(--paper);
+  overflow:hidden;
+}
+
+/* ===== 舞台与翻页 ===== */
+.stage{position:relative;height:100dvh;max-width:520px;margin:0 auto;padding:16px 16px 74px;}
+.page{position:absolute;inset:16px 16px 74px;display:none;flex-direction:column;overflow:hidden;animation:fadeIn 1s cubic-bezier(0.22,0.61,0.36,1);}
+.page.active{display:flex;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(18px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== 封面 ===== */
+.cover{justify-content:center;align-items:center;text-align:center;gap:0;}
+.cover .seal{
+  width:84px;height:84px;border:2px solid var(--accent-deep);border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;
+  color:var(--accent-deep);margin-bottom:30px;letter-spacing:3px;writing-mode:vertical-rl;
+  background:rgba(255,255,255,.25);
+}
+.cover h1{font-size:clamp(32px,5.5vw,48px);font-weight:900;letter-spacing:.18em;color:var(--accent-deep);margin-bottom:16px;}
+.cover .tagline{font-size:clamp(16px,2.4vw,21px);letter-spacing:.22em;color:var(--accent);margin-bottom:14px;}
+.cover .sub{font-family:"Noto Sans SC",sans-serif;font-size:12px;letter-spacing:.35em;color:var(--ink-soft);margin-bottom:28px;}
+.cover .rule{width:120px;height:1px;background:var(--line);position:relative;margin:0 auto 28px;}
+.cover .rule::before{content:"❦";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--accent);font-size:16px;background:var(--paper);padding:0 10px;}
+.cover .note{font-family:"Noto Sans SC",sans-serif;font-size:13px;color:var(--ink-soft);line-height:2;}
+.cover .seal,.cover h1,.cover .tagline,.cover .sub,.cover .rule,.cover .note{opacity:0;}
+.cover.active .seal{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) .15s forwards;}
+.cover.active h1{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) .35s forwards;}
+.cover.active .tagline{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) .55s forwards;}
+.cover.active .sub{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) .7s forwards;}
+.cover.active .rule{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) .85s forwards;}
+.cover.active .note{animation:rise 1s cubic-bezier(0.22,0.61,0.36,1) 1s forwards;}
+
+/* ===== 目录页 ===== */
+.toc-page{justify-content:flex-start;}
+.toc-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:12px;}
+.toc-head .index{font-family:"Noto Sans SC",sans-serif;font-size:14px;color:var(--accent);letter-spacing:.1em;}
+.toc-head h2{font-size:clamp(20px,2.7vw,26px);font-weight:700;letter-spacing:.1em;color:var(--accent-deep);}
+.toc-list{flex:1;min-height:0;overflow-y:auto;list-style:none;padding-right:4px;}
+.toc-list li{
+  padding:11px 6px;border-bottom:1px dashed var(--line);display:flex;gap:12px;align-items:center;
+  cursor:pointer;font-size:15px;
+}
+.toc-list li .n{font-family:"Noto Sans SC",sans-serif;font-size:12px;color:var(--accent);width:26px;flex:none;}
+.toc-list li.cur{color:var(--accent-deep);font-weight:600;}
+.toc-list li:hover{color:var(--accent-deep);}
+
+/* ===== 内页标题 ===== */
+.page-head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:10px;}
+.page-head .index{font-family:"Noto Sans SC",sans-serif;font-size:14px;color:var(--accent);letter-spacing:.1em;white-space:nowrap;}
+.page-head h2{flex:1;min-width:0;font-size:clamp(19px,2.7vw,26px);font-weight:700;letter-spacing:.06em;color:var(--accent-deep);overflow-wrap:anywhere;line-height:1.4;}
+.page-head h2 .alias{display:block;text-align:right;}
+
+/* ===== 图文区：一屏内等比缩放，互不遮挡 ===== */
+.page-body{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;min-width:0;}
+.photos{display:grid;gap:10px;min-height:0;flex:1;}
+.photos img{
+  width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;display:block;
+  margin:0 auto;border:2px solid #fff;background:transparent;box-shadow:0 2px 8px var(--shadow);
+}
+/* 1 张：水平垂直居中，上下留白均衡 */
+.photos.n1{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr);align-items:center;justify-items:center;}
+.photos.n1 img{max-width:76%;max-height:100%;}
+/* 2 张：左上一张、右下一张，错位排布 */
+.photos.n2{display:flex;flex-direction:column;justify-content:space-evenly;}
+.photos.n2 img:nth-child(1){align-self:flex-start;margin-right:auto;margin-left:0;max-width:58%;max-height:48%;}
+.photos.n2 img:nth-child(2){align-self:flex-end;margin-left:auto;margin-right:0;max-width:58%;max-height:48%;}
+/* 3 张：主图通栏，下方两小并排 */
+.photos.n3{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);}
+.photos.n3 img:first-child{grid-column:1 / span 2;}
+/* 4 张：2 × 2 */
+.photos.n4{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);}
+
+/* 文字卡：实底，不透照片 */
+.text-card{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--accent);padding:10px 14px;display:flex;flex-direction:column;min-width:0;box-shadow:0 4px 12px var(--shadow);}
+.text-card .t-label{font-family:"Noto Sans SC",sans-serif;font-size:12px;letter-spacing:.3em;color:var(--accent);margin-bottom:6px;}
+.text-card p{font-size:13.5px;line-height:1.75;color:var(--ink);text-align:justify;overflow-wrap:anywhere;}
+.text-card .t-quote{margin-top:6px;font-family:"Noto Sans SC",sans-serif;font-size:12px;color:var(--ink-soft);letter-spacing:.05em;}
+
+/* ===== 出场动画 ===== */
+.page .page-head,.page .photos,.page .text-card{opacity:0;}
+.page.active .page-head{animation:rise 1.1s cubic-bezier(0.22,0.61,0.36,1) .2s forwards;}
+.page.active .photos{animation:rise 1.15s cubic-bezier(0.22,0.61,0.36,1) .45s forwards;}
+.page.active .text-card{animation:rise 1.2s cubic-bezier(0.22,0.61,0.36,1) .75s forwards;}
+.page.active .photos img{animation:zoomIn 1.25s cubic-bezier(0.22,0.61,0.36,1) both;}
+.page.active .photos img:nth-child(1){animation-delay:.4s;}
+.page.active .photos img:nth-child(2){animation-delay:.55s;}
+.page.active .photos img:nth-child(3){animation-delay:.7s;}
+.page.active .photos img:nth-child(4){animation-delay:.85s;}
+@keyframes rise{from{opacity:0;transform:translateY(22px);filter:blur(4px);}to{opacity:1;transform:none;filter:blur(0);}}
+@keyframes zoomIn{from{opacity:0;transform:translateY(18px) scale(.96);filter:blur(6px);}to{opacity:1;transform:none;filter:blur(0);}}
+
+/* ===== 结尾页 ===== */
+.ending{justify-content:center;align-items:center;text-align:center;gap:18px;}
+.ending h2{font-size:clamp(26px,4vw,38px);letter-spacing:.2em;color:var(--accent-deep);}
+.ending p{font-size:15px;line-height:2;color:var(--ink-soft);max-width:400px;}
+.ending .sign{font-family:"Noto Sans SC",sans-serif;font-size:12px;color:var(--line);letter-spacing:.15em;margin-top:8px;}
+.ending h2,.ending p,.ending .sign{opacity:0;}
+.ending.active h2{animation:rise 1.1s cubic-bezier(0.22,0.61,0.36,1) .2s forwards;}
+.ending.active p{animation:rise 1.15s cubic-bezier(0.22,0.61,0.36,1) .5s forwards;}
+.ending.active .sign{animation:rise 1.15s cubic-bezier(0.22,0.61,0.36,1) .8s forwards;}
+
+/* ===== 导航栏 ===== */
+.nav-bar{
+  position:fixed;left:0;right:0;bottom:0;height:60px;z-index:20;
+  display:flex;align-items:center;justify-content:center;gap:16px;
+  padding-bottom:env(safe-area-inset-bottom);
+  background:linear-gradient(transparent, rgba(243,232,213,.94) 35%);
+}
+.nav-btn{
+  font-family:"Noto Sans SC",sans-serif;border:1px solid var(--line);background:rgba(255,255,255,.5);
+  color:var(--ink);padding:8px 16px;border-radius:20px;font-size:13px;letter-spacing:.12em;cursor:pointer;transition:all .2s;
+}
+.nav-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+.nav-btn:disabled{opacity:.35;cursor:default;}
+.nav-btn:disabled:hover{background:rgba(255,255,255,.5);color:var(--ink);border-color:var(--line);}
+.page-indicator{font-family:"Noto Sans SC",sans-serif;font-size:13px;color:var(--ink-soft);letter-spacing:.15em;min-width:64px;text-align:center;}
+.toc-btn{
+  position:fixed;top:16px;right:16px;z-index:20;font-family:"Noto Sans SC",sans-serif;
+  border:1px solid var(--line);background:rgba(255,255,255,.55);color:var(--ink);
+  padding:8px 16px;border-radius:20px;font-size:13px;letter-spacing:.15em;cursor:pointer;
+}
+.toc-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+@media (max-width:380px){
+  .stage{padding:14px 12px 70px;}
+  .page{inset:14px 12px 70px;}
+  .text-card p{font-size:13px;}
+}
+</style>
+</head>
+<body>
+
+<button class="toc-btn" id="tocBtn">目录</button>
+<audio id="bgm" loop preload="auto"></audio>
+
+<div class="stage" id="stage">
+  <!-- 封面 -->
+  <section class="page cover active" data-page="0">
+    <div class="seal">旧忆</div>
+    <h1>老上海回忆录</h1>
+    <div class="tagline">梧桐深处，岁月留声</div>
+    <div class="sub">A MEMORY OF OLD SHANGHAI</div>
+    <div class="rule"></div>
+    <p class="note">二十二处街巷，二十二段光阴<br>老照片里，藏着不曾走远的从前</p>
+  </section>
+
+  <!-- 目录 -->
+  <section class="page toc-page" data-page="1">
+    <div class="toc-head">
+      <span class="index">CONTENTS</span>
+      <h2>目录 · 旧时光录</h2>
+    </div>
+    <ul class="toc-list" id="tocList">
+      <li data-idx="2"><span class="n">01</span><span class="t">静安公园</span></li>
+      <li data-idx="3"><span class="n">02</span><span class="t">静安寺</span></li>
+      <li data-idx="4"><span class="n">03</span><span class="t">恒隆广场</span></li>
+      <li data-idx="5"><span class="n">04</span><span class="t">老上海商城</span></li>
+      <li data-idx="6"><span class="n">05</span><span class="t">中苏友好大厦（现上海展览中心）</span></li>
+      <li data-idx="7"><span class="n">06</span><span class="t">张园</span></li>
+      <li data-idx="8"><span class="n">07</span><span class="t">石门一路天桥</span></li>
+      <li data-idx="9"><span class="n">08</span><span class="t">陕北菜场/泰昌食品商店</span></li>
+      <li data-idx="10"><span class="n">09</span><span class="t">老家</span></li>
+      <li data-idx="11"><span class="n">10</span><span class="t">北京西路第五小学（现上海市西康路第三小学）</span></li>
+      <li data-idx="12"><span class="n">11</span><span class="t">爱华中学（现上海市华东模范中学）</span></li>
+      <li data-idx="13"><span class="n">12</span><span class="t">七一中学（现同济大学附属七一中学）</span></li>
+      <li data-idx="14"><span class="n">13</span><span class="t">平安电影院/珠江酒家</span></li>
+      <li data-idx="15"><span class="n">14</span><span class="t">南京西路凯司令</span></li>
+      <li data-idx="16"><span class="n">15</span><span class="t">向阳儿童用品商店</span></li>
+      <li data-idx="17"><span class="n">16</span><span class="t">美琪大戏院</span></li>
+      <li data-idx="18"><span class="n">17</span><span class="t">大都会书场（大都会花园舞厅）</span></li>
+      <li data-idx="19"><span class="n">18</span><span class="t">弄堂里的华业托儿所</span></li>
+      <li data-idx="20"><span class="n">19</span><span class="t">南阳实验幼儿园</span></li>
+      <li data-idx="21"><span class="n">20</span><span class="t">上海儿童食品商店</span></li>
+      <li data-idx="22"><span class="n">21</span><span class="t">少年儿童图书馆（少年儿童用品商店）</span></li>
+      <li data-idx="23"><span class="n">22</span><span class="t">早点铺新镇江酒家</span></li>
+      <li data-idx="24"><span class="n">23</span><span class="t">尾声 · 旧时光不散</span></li>
+    </ul>
+  </section>
+
+    <section class="page" data-page="2">
+      <div class="page-head">
+        <span class="index">No. 01</span>
+        <h2>静安公园</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/01-1.jpeg" alt="静安公园">
+        <img src="assets/01-2.jpeg" alt="静安公园">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>静安公园梧桐成荫，闹市之中一方清宁。长椅上的闲谈、树下的漫步，藏着几代人悠闲温柔的旧日时光。</p>
+        <div class="t-quote">—— 静安公园 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="3">
+      <div class="page-head">
+        <span class="index">No. 02</span>
+        <h2>静安寺</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/02-1.png" alt="静安寺">
+        <img src="assets/02-2.jpeg" alt="静安寺">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>静安古寺钟声悠远，涌泉旧事随岁月流淌。古刹静立闹市一隅，声声钟鸣，载着代代人悠长的老城念想。</p>
+        <div class="t-quote">—— 静安寺 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="4">
+      <div class="page-head">
+        <span class="index">No. 03</span>
+        <h2>恒隆广场</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/03-1.png" alt="恒隆广场">
+        <img src="assets/03-2.jpeg" alt="恒隆广场">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>恒隆广场巍然立于南京西路，摩登楼宇拔地而起。它见证这条街的日新月异，镌刻着城市向前生长的时代印记。</p>
+        <div class="t-quote">—— 恒隆广场 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="5">
+      <div class="page-head">
+        <span class="index">No. 04</span>
+        <h2>老上海商城</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/04-1.jpeg" alt="老上海商城">
+        <img src="assets/04-2.jpeg" alt="老上海商城">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>上海商城矗立在南京西路，是当年新潮的地标。来往人流、热闹的商场，封存着一代人新鲜又鲜活的城市记忆。</p>
+        <div class="t-quote">—— 老上海商城 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="6">
+      <div class="page-head">
+        <span class="index">No. 05</span>
+        <h2>中苏友好大厦<span class="alias">（现上海展览中心）</span></h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/05-1.jpeg" alt="中苏友好大厦（现上海展览中心）">
+        <img src="assets/05-2.jpeg" alt="中苏友好大厦（现上海展览中心）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>昔日中苏友好大厦，如今上海展览中心。宏伟建筑静立时光里，承载着一代人的记忆，见证这座城市岁月的变迁。</p>
+        <div class="t-quote">—— 中苏友好大厦 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="7">
+      <div class="page-head">
+        <span class="index">No. 06</span>
+        <h2>张园</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/06-1.png" alt="张园">
+        <img src="assets/06-2.jpeg" alt="张园">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>张园石库门错落，高墙围起一方烟火，青瓦木门藏着温情。时光流转间，留存着独属于老上海的温情。</p>
+        <div class="t-quote">—— 张园 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="8">
+      <div class="page-head">
+        <span class="index">No. 07</span>
+        <h2>石门一路天桥</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/07-1.jpeg" alt="石门一路天桥">
+        <img src="assets/07-2.jpeg" alt="石门一路天桥">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>S形的石门一路天桥已远去，曾经凭栏眺望的身影也随车流一同消散。那些漫步过街的时光，静静留在南京西路的旧梦里。</p>
+        <div class="t-quote">—— 石门一路天桥 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="9">
+      <div class="page-head">
+        <span class="index">No. 08</span>
+        <h2>陕北菜场/泰昌食品商店</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n4">
+        <img src="assets/08-1.jpeg" alt="陕北菜场/泰昌食品商店">
+        <img src="assets/08-2.jpeg" alt="陕北菜场/泰昌食品商店">
+        <img src="assets/08-3.jpeg" alt="陕北菜场/泰昌食品商店">
+        <img src="assets/08-4.jpeg" alt="陕北菜场/泰昌食品商店">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>陕北菜场伴着泰昌食品店，市井烟火融融。鲜蔬点心的香气裹着日常，是老静安街坊最鲜活温暖的记忆。</p>
+        <div class="t-quote">—— 陕北菜场/泰昌食品商店 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="10">
+      <div class="page-head">
+        <span class="index">No. 09</span>
+        <h2>老家</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/09-1.jpeg" alt="老家">
+        <img src="assets/09-2.jpeg" alt="老家">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>旧宅早已消散在时光里，虽遗憾老屋不复，但往事长存。那些屋檐下的烟火与温存，永远留在心底最柔软的回望之中。</p>
+        <div class="t-quote">—— 老家 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="11">
+      <div class="page-head">
+        <span class="index">No. 10</span>
+        <h2>北京西路第五小学<span class="alias">（现上海市西康路第三小学）</span></h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/10-1.png" alt="北京西路第五小学（现上海市西康路第三小学）">
+        <img src="assets/10-2.jpeg" alt="北京西路第五小学（现上海市西康路第三小学）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>这里曾是北京西路第五小学，时光流转更名西康路三小。老校门承载着儿时的脚步，一草一木，都是心底温柔的回望。</p>
+        <div class="t-quote">—— 北京西路第五小学 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="12">
+      <div class="page-head">
+        <span class="index">No. 11</span>
+        <h2>爱华中学<span class="alias">（现上海市华东模范中学）</span></h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/11-1.jpeg" alt="爱华中学（现上海市华东模范中学）">
+        <img src="assets/11-2.jpeg" alt="爱华中学（现上海市华东模范中学）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>富民路的爱华中学，留存着青春的印记。旧时光里的朗朗书声，随梧桐摇曳，藏着跨越岁月绵长的惦念。</p>
+        <div class="t-quote">—— 爱华中学 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="13">
+      <div class="page-head">
+        <span class="index">No. 12</span>
+        <h2>七一中学<span class="alias">（现同济大学附属七一中学）</span></h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/12-1.jpeg" alt="七一中学（现同济大学附属七一中学）">
+        <img src="assets/12-2.jpeg" alt="七一中学（现同济大学附属七一中学）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>陕西北路的七一中学，是父辈青春驻足的地方。旧校舍藏着岁月惦念，一砖一瓦，都载着绵长温柔的思念。</p>
+        <div class="t-quote">—— 七一中学 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="14">
+      <div class="page-head">
+        <span class="index">No. 13</span>
+        <h2>平安电影院/珠江酒家</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n3">
+        <img src="assets/13-1.jpeg" alt="平安电影院/珠江酒家">
+        <img src="assets/13-2.jpeg" alt="平安电影院/珠江酒家">
+        <img src="assets/13-3.jpeg" alt="平安电影院/珠江酒家">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>平安电影院毗邻珠江酒家，光影散场，便赴一桌家宴。灯火与佳肴相伴，留住南京西路旧日欢聚的温情。</p>
+        <div class="t-quote">—— 平安电影院/珠江酒家 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="15">
+      <div class="page-head">
+        <span class="index">No. 14</span>
+        <h2>南京西路凯司令</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/14-1.png" alt="南京西路凯司令">
+        <img src="assets/14-2.jpeg" alt="南京西路凯司令">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>南京西路的凯司令，黄油奶香漫过橱窗。栗子蛋糕的甜香，是老上海人最无法割舍的味道。</p>
+        <div class="t-quote">—— 南京西路凯司令 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="16">
+      <div class="page-head">
+        <span class="index">No. 15</span>
+        <h2>向阳儿童用品商店</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/15-1.jpeg" alt="向阳儿童用品商店">
+        <img src="assets/15-2.jpeg" alt="向阳儿童用品商店">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>向阳儿童用品商店，立于茂名北路转角。玩乐设施盛满孩童欢喜，牵着长辈的手来这里挑选，是南京西路难忘的童年乐园。</p>
+        <div class="t-quote">—— 向阳儿童用品商店 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="17">
+      <div class="page-head">
+        <span class="index">No. 16</span>
+        <h2>美琪大戏院</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/16-1.jpeg" alt="美琪大戏院">
+        <img src="assets/16-2.jpeg" alt="美琪大戏院">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>静立江宁路口，戏台光影流转，乐曲声声入耳，一代代人在这里赴一场戏约，留住老城舞台上的璀璨回忆。</p>
+        <div class="t-quote">—— 美琪大戏院 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="18">
+      <div class="page-head">
+        <span class="index">No. 17</span>
+        <h2>大都会书场（大都会花园舞厅）</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n1">
+        <img src="assets/17-1.png" alt="大都会书场（大都会花园舞厅）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>大都会书场里吴侬软语伴着琵琶叮咚，长辈携稚子来听长篇，评弹声声，藏着老静安温柔的旧时光。</p>
+        <div class="t-quote">—— 大都会书场 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="19">
+      <div class="page-head">
+        <span class="index">No. 18</span>
+        <h2>弄堂里的华业托儿所</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/18-1.jpeg" alt="弄堂里的华业托儿所">
+        <img src="assets/18-2.jpeg" alt="弄堂里的华业托儿所">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>小区深处的华业托儿所，曾经盛满咿呀笑语。旧时光里温暖的看护陪伴，静静留在这片南京西路的烟火里。</p>
+        <div class="t-quote">—— 弄堂里的华业托儿所 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="20">
+      <div class="page-head">
+        <span class="index">No. 19</span>
+        <h2>南阳实验幼儿园</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n1">
+        <img src="assets/19-1.jpeg" alt="南阳实验幼儿园">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>南阳路上的幼儿园，斑斓小楼迎着晨光。往日孩童的嬉闹声犹在耳畔，藏着南京西路一带温柔鲜活的童年记忆。</p>
+        <div class="t-quote">—— 南阳实验幼儿园 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="21">
+      <div class="page-head">
+        <span class="index">No. 20</span>
+        <h2>上海儿童食品商店</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n1">
+        <img src="assets/20-1.jpeg" alt="上海儿童食品商店">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>南京西路茂名路口，昔年儿童食品商店。奶糖甜香漫过橱窗，是孩童最盼的欢喜，藏着老上海温柔绵长的童年滋味。</p>
+        <div class="t-quote">—— 上海儿童食品商店 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="22">
+      <div class="page-head">
+        <span class="index">No. 21</span>
+        <h2>少年儿童图书馆<span class="alias">（少年儿童用品商店）</span></h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n1">
+        <img src="assets/21-1.jpeg" alt="少年儿童图书馆（少年儿童用品商店）">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>南京西路旁的少年儿童图书馆，书页轻翻，伴着邻店琳琅的童物。旧时光里，书香与童趣相融，留住一代人纯真的上海记忆。</p>
+        <div class="t-quote">—— 少年儿童图书馆 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+    <section class="page" data-page="23">
+      <div class="page-head">
+        <span class="index">No. 22</span>
+        <h2>早点铺新镇江酒家</h2>
+      </div>
+      <div class="page-body">
+      <div class="photos n2">
+        <img src="assets/22-1.jpeg" alt="早点铺新镇江酒家">
+        <img src="assets/22-2.jpeg" alt="早点铺新镇江酒家">
+      </div>
+      <div class="text-card">
+        <div class="t-label">回 忆 文 字</div>
+        <p>江宁路口老字号新镇江，烟火绵长。淡而入味的淮扬佳肴，封存着老上海赴宴、小聚的温柔往事。</p>
+        <div class="t-quote">—— 早点铺新镇江酒家 · 旧时光</div>
+      </div>
+      </div>
+    </section>
+
+  <!-- 结尾 -->
+  <section class="page ending" data-page="24">
+    <h2>旧时光不散</h2>
+    <p>画册翻到最后一页，梧桐仍在风里轻摇。那些走过的街、听过的戏、尝过的甜，都被时光妥帖收藏。愿多年以后再翻开，旧日暖意依旧，故人往事，如在眼前。</p>
+    <div class="sign">—— 谨以此册，献给记忆里的老上海</div>
+  </section>
+</div>
+
+<!-- 导航 -->
+<div class="nav-bar">
+  <button class="nav-btn" id="prevBtn">‹ 上一页</button>
+  <button class="nav-btn" id="playBtn">暂停</button>
+  <span class="page-indicator" id="indicator"></span>
+  <button class="nav-btn" id="nextBtn">下一页 ›</button>
+</div>
+
+<script>
+const pages = Array.from(document.querySelectorAll('.page'));
+const total = pages.length;
+const indicator = document.getElementById('indicator');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const playBtn = document.getElementById('playBtn');
+const tocList = document.getElementById('tocList');
+let cur = 0;
+
+/* ===== 背景音乐：进入即循环播放（受浏览器限制时首次触摸/点击解锁） ===== */
+const bgm = document.getElementById('bgm');
+bgm.src = "assets/bgm-light.mp3";
+bgm.volume = 0.45;
+bgm.load();
+
+function playBgm(){
+  if (!bgm.paused) return;
+  if (bgm.error) bgm.load();   /* 卡在错误/中断状态时重新加载 */
+  const p = bgm.play();
+  if (p && typeof p.catch === 'function') p.catch(()=>{});
+}
+/* 加载后尝试起播；微信/手机浏览器拦截有声自动播放，首次触摸或点击补解锁 */
+playBgm();
+document.addEventListener('touchstart', playBgm, {passive:true});
+document.addEventListener('touchend', playBgm, {passive:true});
+document.addEventListener('click', playBgm);
+
+/* ===== 目录 ===== */
+function renderTocCur(){
+  tocList.querySelectorAll('li').forEach(li=>{
+    li.classList.toggle('cur', Number(li.dataset.idx) === cur);
+  });
+}
+tocList.querySelectorAll('li').forEach(li=>{
+  li.addEventListener('click', ()=>{ goTo(Number(li.dataset.idx)); startAuto(); });
+});
+document.getElementById('tocBtn').addEventListener('click', ()=>{ goTo(1); startAuto(); });
+
+/* ===== 自动播放：5 秒 ===== */
+const INTERVAL = 5000;
+let autoplay = true;
+let timer = null;
+function stopAuto(){ if(timer){ clearInterval(timer); timer = null; } }
+function startAuto(){
+  stopAuto();
+  if(!autoplay || cur === total - 1) return;
+  timer = setInterval(()=>{
+    if(cur === total - 1){ stopAuto(); return; }
+    goTo(cur + 1);
+  }, INTERVAL);
+}
+function refreshPlayBtn(){ playBtn.textContent = autoplay ? '暂停' : '继续'; }
+playBtn.addEventListener('click', ()=>{
+  autoplay = !autoplay; refreshPlayBtn();
+  if(autoplay){ startAuto(); } else { stopAuto(); }
+});
+
+/* ===== 翻页 ===== */
+function goTo(i){
+  cur = Math.max(0, Math.min(total - 1, i));
+  pages.forEach((pg,k)=>pg.classList.toggle('active', k === cur));
+  indicator.textContent = (cur + 1) + ' / ' + total;
+  prevBtn.disabled = cur === 0;
+  nextBtn.disabled = cur === total - 1;
+  renderTocCur();
+  location.hash = '/p/' + cur;
+  if(cur === total - 1) stopAuto();
+}
+prevBtn.addEventListener('click', ()=>{ goTo(cur - 1); startAuto(); });
+nextBtn.addEventListener('click', ()=>{ goTo(cur + 1); startAuto(); });
+document.addEventListener('keydown', e=>{
+  if(e.key === 'ArrowLeft'){ goTo(cur - 1); startAuto(); }
+  if(e.key === 'ArrowRight'){ goTo(cur + 1); startAuto(); }
+});
+
+/* 左右滑动切页（手机微信） */
+let touchX = null;
+document.addEventListener('touchstart', e=>{ touchX = e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', e=>{
+  if(touchX === null) return;
+  const dx = e.changedTouches[0].clientX - touchX;
+  if(Math.abs(dx) > 50){ dx < 0 ? goTo(cur + 1) : goTo(cur - 1); startAuto(); }
+  touchX = null;
+}, {passive:true});
+
+/* hash 路由 */
+function fromHash(){
+  const m = location.hash.match(/\/p\/(\d+)/);
+  if(m){ goTo(Math.max(0, Math.min(total - 1, Number(m[1])))); return; }
+  goTo(0);
+}
+window.addEventListener('hashchange', fromHash);
+fromHash();
+refreshPlayBtn();
+startAuto();
+</script>
+</body>
+</html>
